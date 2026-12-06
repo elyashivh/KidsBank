@@ -1,0 +1,21 @@
+name: Keep database awake
+
+# Free Supabase projects pause after a week without activity. This pings it every 3 days.
+on:
+  schedule:
+    - cron: "23 7 */3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ping Supabase
+        run: |
+          read -r URL KEY < <(node --input-type=module -e "import('./config.js').then(({config}) => console.log(config.supabaseUrl || '-', config.supabaseAnonKey || '-'))")
+          if [ "$URL" = "-" ]; then echo "Supabase not configured yet; skipping."; exit 0; fi
+          curl -fsS -X POST "$URL/rest/v1/rpc/ping" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{}'

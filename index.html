@@ -1,0 +1,38 @@
+<!doctype html>
+<html dir="rtl" lang="he">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="בנק מדומה לילדים — להורים">
+<title>בנק הקטנים</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Manrope:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="app">
+  <div id="authGate"></div>
+
+  <div id="shell" hidden>
+    <div class="topbar">
+      <div class="brand"><span class="mark">🐷</span><h1 class="disp">בנק הקטנים</h1></div>
+      <div class="topbar-right" id="topbarRight"></div>
+    </div>
+    <div id="bannerSlot"></div>
+    <div class="family-total" id="familyTotal" hidden>
+      <span class="label">סה״כ בעברו-ושב של כל הילדים</span>
+      <span class="val num" id="familyTotalVal">₪0.00</span>
+    </div>
+    <div class="kid-strip" id="kidStrip"></div>
+    <div class="main" id="main"></div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim" hidden>
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
