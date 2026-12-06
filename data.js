@@ -78,6 +78,16 @@ export function createSupabaseData(sb) {
     addKid: (kid) => run(sb.from("kids").insert(kid).select().single()),
     updateKid: (id, patch) => run(sb.from("kids").update(patch).eq("id", id)),
     deleteKid: (id) => run(sb.from("kids").delete().eq("id", id)),
+    // Atomic balance change (one UPDATE ... RETURNING in Postgres) so two parents editing the
+    // same kid at once never silently overwrite each other's change — see adjust_checking in schema.sql.
+    async adjustChecking(kidId, delta, allowNegative) {
+      try {
+        return await run(sb.rpc("adjust_checking", { p_kid: kidId, p_delta: delta, p_allow_negative: !!allowNegative }));
+      } catch (e) {
+        if (/אין מספיק כסף/.test(e.message)) { const err = new Error(e.message); err.code = "insufficient"; throw err; }
+        throw e;
+      }
+    },
 
     // ----- transactions & savings for one kid -----
     loadTx: (kidId) => run(sb.from("kid_transactions").select("*").eq("kid_id", kidId).order("created_at", { ascending: false })),

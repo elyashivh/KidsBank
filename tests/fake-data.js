@@ -36,6 +36,13 @@ export function createFakeData() {
     async addKid(kid) { const row = { id: uid(), created_at: new Date().toISOString(), ...kid }; db.kids.push(row); return row; },
     async updateKid(id, patch) { Object.assign(db.kids.find((k) => k.id === id), patch); },
     async deleteKid(id) { db.kids = db.kids.filter((k) => k.id !== id); },
+    async adjustChecking(kidId, delta, allowNegative) {
+      const k = db.kids.find((k) => k.id === kidId);
+      const newBal = (k.checking || 0) + delta;
+      if (!allowNegative && newBal < 0) { const e = new Error("אין מספיק כסף בעובר ושב"); e.code = "insufficient"; throw e; }
+      k.checking = newBal;
+      return newBal;
+    },
 
     async loadTx(kidId) { return db.tx.filter((t) => t.kid_id === kidId).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)); },
     async loadSavings(kidId) { return db.sav.filter((s) => s.kid_id === kidId); },

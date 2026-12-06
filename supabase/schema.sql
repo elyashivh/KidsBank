@@ -180,6 +180,24 @@ create table public.kid_savings_plans (
 );
 create index kid_savings_plans_kid_id_idx on public.kid_savings_plans (kid_id);
 
+-- Atomic balance change: a single UPDATE ... RETURNING is one indivisible step in Postgres,
+-- so two parents changing the same kid's balance at the same instant are safely serialized —
+-- the second one builds on the first one's already-committed result instead of overwriting it.
+create or replace function public.adjust_checking(p_kid uuid, p_delta numeric, p_allow_negative boolean default false) returns numeric
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_new numeric;
+begin
+  if not public.is_member() then raise exception 'אין הרשאה' using errcode = 'P0001'; end if;
+  update public.kids set checking = checking + p_delta where id = p_kid returning checking into v_new;
+  if v_new is null then raise exception 'הילד/ה לא נמצא/ה' using errcode = 'P0001'; end if;
+  if not p_allow_negative and v_new < 0 then
+    raise exception 'אין מספיק כסף בעובר ושב' using errcode = 'P0001';
+  end if;
+  return v_new;
+end $$;
+grant execute on function public.adjust_checking(uuid, numeric, boolean) to authenticated;
+
 -- ---------- access rules ----------
 -- RLS policies alone are not enough — Postgres also requires these base grants,
 -- otherwise every request fails with "permission denied for table X" before RLS even runs.

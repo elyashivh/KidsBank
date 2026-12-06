@@ -198,21 +198,16 @@ export function start({ data, config }) {
   async function doTx(kidId, type, amount, note) {
     amount = Number(amount);
     if (!(amount > 0)) throw { code: "invalid" };
-    const cur = kids[kidId].checking || 0;
-    if (type === "withdraw" && amount > cur) throw { code: "insufficient" };
-    const newBal = type === "deposit" ? cur + amount : cur - amount;
-    await data.updateKid(kidId, { checking: newBal });
-    await data.addTx({ kid_id: kidId, type, amount, delta: type === "deposit" ? amount : -amount, note: note || "", balance_after: newBal });
+    const delta = type === "deposit" ? amount : -amount;
+    const newBal = await data.adjustChecking(kidId, delta, delta >= 0);
+    await data.addTx({ kid_id: kidId, type, amount, delta, note: note || "", balance_after: newBal });
     await Promise.all([reloadKids(), reloadDetail(kidId)]);
   }
   async function openSavings(kidId, planType, amount) {
     amount = Number(amount);
     const def = PLAN_DEFS[planType];
     if (!(amount > 0)) throw { code: "invalid" };
-    const cur = kids[kidId].checking || 0;
-    if (amount > cur) throw { code: "insufficient" };
-    const newBal = cur - amount;
-    await data.updateKid(kidId, { checking: newBal });
+    const newBal = await data.adjustChecking(kidId, -amount, false);
     await data.addSavingsPlan({ kid_id: kidId, plan_type: planType, principal: amount, rate_annual: def.rate, term_days: def.termDays, status: "active" });
     await data.addTx({ kid_id: kidId, type: "open_savings", amount, delta: -amount, note: "פתיחת " + def.label, balance_after: newBal });
     await Promise.all([reloadKids(), reloadDetail(kidId)]);
@@ -222,9 +217,7 @@ export function start({ data, config }) {
     const pv = planValueNow(plan);
     const payout = early ? plan.principal : pv.value;
     const note = def.label + (early ? " — פדיון מוקדם (ללא ריבית)" : " — נפרע עם ריבית");
-    const cur = kids[kidId].checking || 0;
-    const newBal = cur + payout;
-    await data.updateKid(kidId, { checking: newBal });
+    const newBal = await data.adjustChecking(kidId, payout, true);
     await data.closeSavingsPlan(plan.id, { status: early ? "broken" : "closed", closed_ts: new Date().toISOString(), payout });
     await data.addTx({ kid_id: kidId, type: early ? "early_close" : "close_savings", amount: payout, delta: payout, note, balance_after: newBal });
     await Promise.all([reloadKids(), reloadDetail(kidId)]);
@@ -491,13 +484,41 @@ export function start({ data, config }) {
   }
 
   function openParentsSheet() {
-    const rows = members.map((m) => `<div class="tx-row"><span class="tx-body"><div class="tx-note">${esc(m.display_name)}</div><div class="tx-date">${esc(m.login_name || "")}</div></span></div>`).join("");
+    const rows = members.map((m) => `<div class="tx-row">
+        <span class="tx-body"><div class="tx-note">${esc(m.display_name)}</div><div class="tx-date">${esc(m.login_name || "")}</div></span>
+        <button class="pick-chip" data-change-pw="${m.user_id}" data-name="${esc(m.display_name)}">שינוי סיסמה</button>
+      </div>`).join("");
     openSheet(`<div class="grabber"></div><h3 class="disp">הורים</h3>
       <div class="tx-list">${rows}</div>
       <button class="btn outline" id="addParentBtn" style="width:100%">+ הוספת הורה</button>
       <button class="btn outline" id="signOutBtn" style="width:100%">יציאה</button>`);
     document.getElementById("addParentBtn").addEventListener("click", openAddParentSheet);
     document.getElementById("signOutBtn").addEventListener("click", () => data.signOut());
+    document.querySelectorAll("[data-change-pw]").forEach((b) => b.addEventListener("click", () =>
+      openChangePasswordSheet(b.getAttribute("data-change-pw"), b.getAttribute("data-name"))));
+  }
+
+  function openChangePasswordSheet(userId, displayName) {
+    const isMe = userId === me?.id;
+    openSheet(`<div class="grabber"></div><h3 class="disp">שינוי סיסמה ל${esc(displayName)}${isMe ? " (את/ה)" : ""}</h3>
+      <div class="fld"><label>סיסמה חדשה (לפחות 6 תווים)</label><input id="newPass" type="password" placeholder="••••••"></div>
+      <div class="fld"><label>אימות סיסמה</label><input id="newPass2" type="password" placeholder="••••••"></div>
+      <div class="sheet-err" id="sheetErr"></div>
+      <div class="sheet-actions"><button class="btn outline" id="cancelBtn" style="flex:1">ביטול</button><button class="btn solid" id="saveBtn" style="flex:2">שמירה</button></div>`);
+    document.getElementById("cancelBtn").addEventListener("click", closeSheet);
+    const btn = document.getElementById("saveBtn");
+    btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
+      const p1 = document.getElementById("newPass").value;
+      const p2 = document.getElementById("newPass2").value;
+      const err = document.getElementById("sheetErr");
+      if (p1.length < 6) { err.textContent = "הסיסמה צריכה להיות לפחות 6 תווים"; return; }
+      if (p1 !== p2) { err.textContent = "הסיסמאות לא תואמות"; return; }
+      btn.disabled = true;
+      try { await data.setUserPassword(userId, p1); closeSheet(); }
+      catch (e) { err.textContent = e.message || "משהו לא הצליח"; }
+      finally { btn.disabled = false; }
+    });
   }
 
   function openAddParentSheet() {
