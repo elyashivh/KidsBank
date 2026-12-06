@@ -181,6 +181,11 @@ create table public.kid_savings_plans (
 create index kid_savings_plans_kid_id_idx on public.kid_savings_plans (kid_id);
 
 -- ---------- access rules ----------
+-- RLS policies alone are not enough — Postgres also requires these base grants,
+-- otherwise every request fails with "permission denied for table X" before RLS even runs.
+grant select, update on public.members to authenticated;
+grant select, insert, update, delete on public.kids, public.kid_transactions, public.kid_savings_plans to authenticated;
+
 alter table public.members enable row level security;
 alter table public.kids enable row level security;
 alter table public.kid_transactions enable row level security;
