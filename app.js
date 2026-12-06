@@ -249,6 +249,14 @@ export function start({ data, config }) {
     return savList.filter((s) => s.plan_type === planType && s.status === "active").sort((a, b) => new Date(a.start_ts) - new Date(b.start_ts));
   }
 
+  function savingsSummaryText() {
+    const all = [...activeSavingsFor("annual"), ...activeSavingsFor("monthly")];
+    if (!all.length) return "אין פיקדון פעיל כרגע";
+    const total = all.reduce((s, p) => s + planValueNow(p).value, 0);
+    const countText = all.length === 1 ? "פיקדון פעיל אחד" : `${all.length} פיקדונות פעילים`;
+    return `${countText} · ${fmt(total)}`;
+  }
+
   function planItemHtml(plan) {
     const pv = planValueNow(plan);
     return `<div class="plan-item">
@@ -306,19 +314,35 @@ export function start({ data, config }) {
       <div class="actions-row">
         <button class="btn solid" id="btnDeposit">+ הוספת כסף</button>
         <button class="btn outline" id="btnWithdraw">− משיכה</button></div>
-      <section><div class="shead"><h3 class="disp">תוכניות חיסכון</h3><span class="hint">כל פיקדון עצמאי — לא קופה משותפת</span></div>
-        ${planTypeSectionHtml("annual")}${planTypeSectionHtml("monthly")}</section>
+      <button class="savings-entry" id="btnSavings">
+        <span class="se-chev">‹</span>
+        <span class="se-text"><span class="se-title">תוכניות חיסכון</span><span class="se-sub">${esc(savingsSummaryText())}</span></span>
+      </button>
       <section><div class="shead"><h3 class="disp">תנועות אחרונות</h3></div>
         <div class="tx-list">${txList.length ? txList.map(txRowHtml).join("") : `<div class="tx-empty">אין עדיין תנועות ל${esc(k.name)}</div>`}</div>
       </section>`;
     document.getElementById("btnDeposit").addEventListener("click", () => openTxSheet("deposit"));
     document.getElementById("btnWithdraw").addEventListener("click", () => openTxSheet("withdraw"));
     document.getElementById("btnEditKid").addEventListener("click", () => openEditKidSheet(selectedKidId));
-    elMain.querySelectorAll("[data-open-plan]").forEach((b) => b.addEventListener("click", () => openPlanSheet(b.getAttribute("data-open-plan"))));
-    elMain.querySelectorAll("[data-close-plan]").forEach((b) => b.addEventListener("click", () => {
+    document.getElementById("btnSavings").addEventListener("click", openSavingsSheet);
+  }
+
+  function wirePlanButtons(container) {
+    container.querySelectorAll("[data-open-plan]").forEach((b) => b.addEventListener("click", () => openPlanSheet(b.getAttribute("data-open-plan"))));
+    container.querySelectorAll("[data-close-plan]").forEach((b) => b.addEventListener("click", () => {
       const plan = savList.find((s) => s.id === b.getAttribute("data-close-plan"));
       if (plan) openClosePlanSheet(plan, b.getAttribute("data-early") === "1");
     }));
+  }
+
+  function openSavingsSheet() {
+    const k = kids[selectedKidId];
+    openSheet(`<div class="grabber"></div><h3 class="disp">תוכניות חיסכון — ${esc(k.name)}</h3>
+      <p class="sheet-note" style="margin:0">כל פיקדון עצמאי — לא קופה משותפת</p>
+      ${planTypeSectionHtml("annual")}${planTypeSectionHtml("monthly")}
+      <button class="btn outline" id="closeSavingsBtn" style="width:100%">סגירה</button>`);
+    document.getElementById("closeSavingsBtn").addEventListener("click", closeSheet);
+    wirePlanButtons(sheetEl);
   }
 
   function renderAll() { renderKidStrip(); renderFamilyTotal(); renderMain(); }
