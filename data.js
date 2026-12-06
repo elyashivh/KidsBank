@@ -95,6 +95,9 @@ export function createSupabaseData(sb) {
     addTx: (row) => run(sb.from("kid_transactions").insert(row)),
     addSavingsPlan: (row) => run(sb.from("kid_savings_plans").insert(row).select().single()),
     closeSavingsPlan: (id, patch) => run(sb.from("kid_savings_plans").update(patch).eq("id", id)),
+    // Deletes the plan AND its opening transaction (plan_id has ON DELETE CASCADE) — used only
+    // for "this plan was opened by mistake", never for a real close/early withdrawal.
+    deleteSavingsPlan: (id) => run(sb.from("kid_savings_plans").delete().eq("id", id)),
 
     // ----- realtime: fires cb() on any change to a kid's checking balance (list refresh) -----
     subscribeKids(cb) {

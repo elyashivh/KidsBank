@@ -180,6 +180,11 @@ create table public.kid_savings_plans (
 );
 create index kid_savings_plans_kid_id_idx on public.kid_savings_plans (kid_id);
 
+-- Links a transaction to the plan it belongs to. ON DELETE CASCADE lets "delete a plan opened
+-- by mistake" erase the plan AND its opening transaction in one statement, leaving no trace —
+-- unlike a real close/early-withdrawal, which only updates status and keeps full history.
+alter table public.kid_transactions add column plan_id uuid references public.kid_savings_plans (id) on delete cascade;
+
 -- Atomic balance change: a single UPDATE ... RETURNING is one indivisible step in Postgres,
 -- so two parents changing the same kid's balance at the same instant are safely serialized —
 -- the second one builds on the first one's already-committed result instead of overwriting it.

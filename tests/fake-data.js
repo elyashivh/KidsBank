@@ -49,6 +49,11 @@ export function createFakeData() {
     async addTx(row) { db.tx.push({ id: uid(), created_at: new Date().toISOString(), ...row }); },
     async addSavingsPlan(row) { const r = { id: uid(), start_ts: new Date().toISOString(), ...row }; db.sav.push(r); return r; },
     async closeSavingsPlan(id, patch) { Object.assign(db.sav.find((s) => s.id === id), patch); },
+    // Mirrors the real schema's ON DELETE CASCADE: removing a plan also removes its opening tx.
+    async deleteSavingsPlan(id) {
+      db.sav = db.sav.filter((s) => s.id !== id);
+      db.tx = db.tx.filter((t) => t.plan_id !== id);
+    },
 
     subscribeKids() { return () => {}; },
     subscribeKidDetail() { return () => {}; },

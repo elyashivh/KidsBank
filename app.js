@@ -208,8 +208,15 @@ export function start({ data, config }) {
     const def = PLAN_DEFS[planType];
     if (!(amount > 0)) throw { code: "invalid" };
     const newBal = await data.adjustChecking(kidId, -amount, false);
-    await data.addSavingsPlan({ kid_id: kidId, plan_type: planType, principal: amount, rate_annual: def.rate, term_days: def.termDays, status: "active" });
-    await data.addTx({ kid_id: kidId, type: "open_savings", amount, delta: -amount, note: "פתיחת " + def.label, balance_after: newBal });
+    const plan = await data.addSavingsPlan({ kid_id: kidId, plan_type: planType, principal: amount, rate_annual: def.rate, term_days: def.termDays, status: "active" });
+    await data.addTx({ kid_id: kidId, plan_id: plan.id, type: "open_savings", amount, delta: -amount, note: "פתיחת " + def.label, balance_after: newBal });
+    await Promise.all([reloadKids(), reloadDetail(kidId)]);
+  }
+  // "Opened by mistake": unlike closeSavings, this erases the plan and its opening transaction
+  // entirely (no trace, no interest) rather than recording a close/early-withdrawal event.
+  async function deletePlanMistake(kidId, plan) {
+    await data.adjustChecking(kidId, plan.principal, true);
+    await data.deleteSavingsPlan(plan.id);
     await Promise.all([reloadKids(), reloadDetail(kidId)]);
   }
   async function closeSavings(kidId, plan, early) {
@@ -266,6 +273,7 @@ export function start({ data, config }) {
       ${pv.matured
         ? `<button class="btn solid cta" data-close-plan="${plan.id}" data-early="0">העברה לעובר ושב</button>`
         : `<button class="btn danger-outline cta" data-close-plan="${plan.id}" data-early="1">פדיון מוקדם</button>`}
+      <button type="button" class="danger-link" data-delete-plan="${plan.id}" style="align-self:center">נפתח בטעות? מחיקה</button>
       </div>`;
   }
 
@@ -333,6 +341,27 @@ export function start({ data, config }) {
       const plan = savList.find((s) => s.id === b.getAttribute("data-close-plan"));
       if (plan) openClosePlanSheet(plan, b.getAttribute("data-early") === "1");
     }));
+    container.querySelectorAll("[data-delete-plan]").forEach((b) => b.addEventListener("click", () => {
+      const plan = savList.find((s) => s.id === b.getAttribute("data-delete-plan"));
+      if (plan) openDeletePlanSheet(plan);
+    }));
+  }
+
+  function openDeletePlanSheet(plan) {
+    const def = PLAN_DEFS[plan.plan_type];
+    openSheet(`<div class="grabber"></div><h3 class="disp">מחיקת ${esc(def.label)}</h3>
+      <div class="sheet-note">הפיקדון יימחק לגמרי, כאילו מעולם לא נפתח — בלי רישום בתנועות. הקרן (${fmt(plan.principal)}) תוחזר לעובר ושב, בלי ריבית.</div>
+      <div class="sheet-err" id="sheetErr"></div>
+      <div class="sheet-actions"><button class="btn outline" id="cancelBtn" style="flex:1">ביטול</button><button class="btn danger-outline" id="saveBtn" style="flex:2">מחיקת הפיקדון</button></div>`);
+    document.getElementById("cancelBtn").addEventListener("click", closeSheet);
+    const btn = document.getElementById("saveBtn");
+    btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      try { await deletePlanMistake(selectedKidId, plan); closeSheet(); }
+      catch (e) { document.getElementById("sheetErr").textContent = e.message || "משהו לא הצליח"; }
+      finally { btn.disabled = false; }
+    });
   }
 
   function openSavingsSheet() {
