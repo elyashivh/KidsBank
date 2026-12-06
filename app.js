@@ -358,12 +358,16 @@ export function start({ data, config }) {
       <div class="sheet-actions"><button class="btn outline" id="cancelBtn" style="flex:1">ביטול</button><button class="btn solid" id="saveBtn" style="flex:2">הוספה</button></div>`);
     wireColorAnimalPicker();
     document.getElementById("cancelBtn").addEventListener("click", closeSheet);
-    document.getElementById("saveBtn").addEventListener("click", async () => {
+    const btn = document.getElementById("saveBtn");
+    btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
       const name = document.getElementById("newKidName").value.trim();
       const err = document.getElementById("sheetErr");
       if (!name) { err.textContent = "צריך למלא שם"; return; }
+      btn.disabled = true;
       try { await addKid(name, document.getElementById("newKidBal").value, pickedColor(defColor), pickedAnimal(defAnimal)); closeSheet(); }
       catch (e) { err.textContent = e.message || "משהו לא הצליח"; }
+      finally { btn.disabled = false; }
     });
   }
 
@@ -378,18 +382,28 @@ export function start({ data, config }) {
       <div id="deleteConfirmSlot"></div>`);
     wireColorAnimalPicker();
     document.getElementById("cancelBtn").addEventListener("click", closeSheet);
-    document.getElementById("saveBtn").addEventListener("click", async () => {
+    const btn = document.getElementById("saveBtn");
+    btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
       const name = document.getElementById("editKidName").value.trim();
       const err = document.getElementById("sheetErr");
       if (!name) { err.textContent = "צריך למלא שם"; return; }
+      btn.disabled = true;
       try { await updateKid(kidId, { name, color: pickedColor(avatarColorOf(k)), animal: pickedAnimal(avatarGlyphOf(k)) }); closeSheet(); }
       catch (e) { err.textContent = e.message || "משהו לא הצליח"; }
+      finally { btn.disabled = false; }
     });
     document.getElementById("askDeleteBtn").addEventListener("click", () => {
       document.getElementById("deleteConfirmSlot").innerHTML = `<div class="confirm-box">
         <span>למחוק את ${esc(k.name)} לצמיתות, כולל כל ההיסטוריה שלו/ה?</span>
         <button type="button" class="btn danger-outline" id="confirmDeleteBtn" style="flex:0 0 auto;padding:7px 12px;">כן, מחיקה</button></div>`;
-      document.getElementById("confirmDeleteBtn").addEventListener("click", async () => { await deleteKid(kidId); closeSheet(); });
+      const delBtn = document.getElementById("confirmDeleteBtn");
+      delBtn.addEventListener("click", async () => {
+        if (delBtn.disabled) return;
+        delBtn.disabled = true;
+        try { await deleteKid(kidId); closeSheet(); }
+        finally { delBtn.disabled = false; }
+      });
     });
   }
 
@@ -408,12 +422,16 @@ export function start({ data, config }) {
       document.getElementById("txNote").value = c.getAttribute("data-note");
       document.querySelectorAll("#noteChips .pick-chip").forEach((x) => x.classList.remove("sel")); c.classList.add("sel");
     }));
-    document.getElementById("saveBtn").addEventListener("click", async () => {
+    const btn = document.getElementById("saveBtn");
+    btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
       const amt = Number(document.getElementById("txAmt").value);
       const err = document.getElementById("sheetErr");
       if (!(amt > 0)) { err.textContent = "יש להזין סכום תקין"; return; }
+      btn.disabled = true;
       try { await doTx(selectedKidId, type, amt, document.getElementById("txNote").value.trim()); closeSheet(); }
       catch (e) { err.textContent = e.code === "insufficient" ? "אין מספיק כסף בעובר ושב" : (e.message || "משהו לא הצליח"); }
+      finally { btn.disabled = false; }
     });
   }
 
@@ -438,12 +456,16 @@ export function start({ data, config }) {
       document.getElementById("planPreview").innerHTML = planPreviewHtml(planType, Number(this.value));
     });
     document.getElementById("cancelBtn").addEventListener("click", closeSheet);
-    document.getElementById("saveBtn").addEventListener("click", async () => {
+    const btn = document.getElementById("saveBtn");
+    btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
       const amt = Number(document.getElementById("planAmt").value);
       const err = document.getElementById("sheetErr");
       if (!(amt > 0)) { err.textContent = "יש להזין סכום תקין"; return; }
+      btn.disabled = true;
       try { await openSavings(selectedKidId, planType, amt); closeSheet(); }
       catch (e) { err.textContent = e.code === "insufficient" ? "אין מספיק כסף בעובר ושב" : (e.message || "משהו לא הצליח"); }
+      finally { btn.disabled = false; }
     });
   }
 
@@ -458,9 +480,13 @@ export function start({ data, config }) {
       <div class="sheet-err" id="sheetErr"></div>
       <div class="sheet-actions"><button class="btn outline" id="cancelBtn" style="flex:1">ביטול</button><button class="btn ${early ? "danger-outline" : "solid"}" id="saveBtn" style="flex:2">${early ? "אישור פדיון מוקדם" : "העברה לעובר ושב"}</button></div>`);
     document.getElementById("cancelBtn").addEventListener("click", closeSheet);
-    document.getElementById("saveBtn").addEventListener("click", async () => {
+    const btn = document.getElementById("saveBtn");
+    btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
       try { await closeSavings(selectedKidId, plan, early); closeSheet(); }
       catch (e) { document.getElementById("sheetErr").textContent = e.message || "משהו לא הצליח"; }
+      finally { btn.disabled = false; }
     });
   }
 
@@ -482,17 +508,21 @@ export function start({ data, config }) {
       <div class="sheet-err" id="sheetErr"></div>
       <div class="sheet-actions"><button class="btn outline" id="cancelBtn" style="flex:1">ביטול</button><button class="btn solid" id="saveBtn" style="flex:2">הוספה</button></div>`);
     document.getElementById("cancelBtn").addEventListener("click", closeSheet);
-    document.getElementById("saveBtn").addEventListener("click", async () => {
+    const btn = document.getElementById("saveBtn");
+    btn.addEventListener("click", async () => {
+      if (btn.disabled) return;
       const displayName = document.getElementById("pDisplay").value.trim();
       const loginName = document.getElementById("pLogin").value.trim();
       const password = document.getElementById("pPass").value;
       const err = document.getElementById("sheetErr");
       if (!displayName || !loginName || password.length < 6) { err.textContent = "יש למלא את כל השדות (סיסמה — 6 תווים לפחות)"; return; }
+      btn.disabled = true;
       try {
         await data.createFamilyUser({ loginName, displayName, password });
         members = await data.loadMembers();
         closeSheet();
       } catch (e) { err.textContent = e.message || "משהו לא הצליח"; }
+      finally { btn.disabled = false; }
     });
   }
 
