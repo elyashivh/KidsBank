@@ -173,7 +173,7 @@ export function start({ data, config }) {
   }
 
   function handleLoadError(e) {
-    if (e instanceof OfflineError) showBanner("err", esc(e.message));
+    showBanner("err", e instanceof OfflineError ? esc(e.message) : "שגיאה בטעינת הנתונים: " + esc(e.message || String(e)));
   }
 
   // ---------- mutations ----------
